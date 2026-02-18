@@ -1,0 +1,231 @@
+\section{Problem Definition and Use Case}
+
+\subsection{Problem Statement}
+Bicycle theft is common in dense urban and university environments, and current passive security methods such as mechanical locks do not provide real-time detection or notification of theft attempts. This project develops a wireless sensor device mounted inside a bicycle frame that detects motion and tampering events and transmits alerts to a user within 5 seconds of suspicious activity.
+
+\subsection{Target User/Stakeholder}
+Primary users are university students and urban bicycle commuters who park bikes in shared outdoor environments such as campus racks or public streets. Secondary stakeholders include campus security services that benefit from real-time theft alerts and event logs.
+
+\subsection{Current Baseline}
+Currently, most users rely on mechanical locks or visual supervision. Some commercial tracking devices exist but primarily provide location tracking after theft rather than immediate tamper detection. These approaches do not provide real-time alerts, cannot detect early theft attempts, and often fail if the lock is cut quickly.
+
+\subsection{Why WSN/IoT}
+A wireless sensor node enables distributed monitoring without physical infrastructure or wiring. Because bicycles are mobile and deployed outdoors, wired sensing is infeasible. A battery-powered IoT device can detect motion and transmit alerts remotely, enabling real-time response and data logging while maintaining low power operation.
+
+\subsection{Alternatives Considered}
+\begin{itemize}
+\item \textbf{Mechanical lock reinforcement}: rejected because it does not provide detection or notification capability.
+\item \textbf{GPS-only tracking device}: rejected because it detects theft only after displacement and has high power consumption.
+\end{itemize}
+
+\section{Deployment Scenario and Scale}
+
+\subsection{Environment Description}
+The system is deployed on bicycles parked in outdoor urban environments such as university bike racks. The environment includes metal structures, pedestrian traffic, weather exposure, and RF interference from WiFi networks. Sensor nodes are mounted inside the bicycle frame or under the seat to reduce tampering risk.
+
+\subsection{Topology and Placement}
+A star topology is used where each sensor node communicates directly with a WiFi access point or gateway. Nodes are placed on individual bicycles and operate independently. A single gateway (campus WiFi infrastructure) supports multiple nodes. This topology minimizes network complexity and reduces power consumption compared to mesh networking.
+
+\subsection{Deployment Parameters}
+
+\begin{table}[h]
+\centering
+\begin{tabular}{|l|l|l|}
+\hline
+Parameter & Value & Justification \\ \hline
+Deployment Area & 1000 m$^2$ & Typical campus bike rack area \\ \hline
+Number of Sensor Nodes & 10 & Prototype scale \\ \hline
+Number of Gateways & 1 & Existing WiFi AP \\ \hline
+Environment Type & Outdoor urban & Campus deployment \\ \hline
+Node Mobility & Mobile & Attached to bicycles \\ \hline
+Duty Cycle & 1\% & Event-driven transmission \\ \hline
+Expected Deployment Lifetime & 6 months & Battery constraint \\ \hline
+Operating Temperature Range & -10$^\circ$C to 40$^\circ$C & Boston climate \\ \hline
+\end{tabular}
+\end{table}
+
+\section{Signals and Data Model}
+
+\subsection{Signal List}
+
+\textbf{3-axis acceleration}
+\begin{itemize}
+\item Quantity: Linear acceleration
+\item Sensor: MEMS accelerometer (MPU6050)
+\item Units: m/s$^2$
+\item Resolution: 16-bit
+\item Sampling rate: 50 Hz
+\item Justification: Captures vibration and motion events up to 25 Hz.
+\end{itemize}
+
+\textbf{Angular velocity (tilt detection)}
+\begin{itemize}
+\item Sensor: MEMS gyroscope
+\item Units: deg/s
+\item Resolution: 16-bit
+\item Sampling rate: 50 Hz
+\item Justification: Detects bike rotation and lifting.
+\end{itemize}
+
+\textbf{Battery voltage}
+\begin{itemize}
+\item Units: Volts
+\item Resolution: 12-bit ADC
+\item Sampling rate: 1 Hz
+\item Justification: Power monitoring.
+\end{itemize}
+
+\subsection{Packet Structure}
+\begin{itemize}
+\item 2-byte node ID
+\item 4-byte timestamp
+\item 6-byte acceleration data
+\item 6-byte gyroscope data
+\item 2-byte battery level
+\end{itemize}
+
+Total payload: 20 bytes. WiFi/MQTT protocol overhead estimated at 25\%.
+
+\subsection{Derived Values}
+\begin{itemize}
+\item Motion magnitude (vector norm of acceleration)
+\item Tamper flag (threshold-based event detection)
+\item Moving average vibration level
+\end{itemize}
+
+\section{System Constraints Analysis}
+
+\subsection{Prioritized Constraints}
+
+\textbf{Power Consumption (Highest Priority)} \\
+Target: $<100$ mW average power. Requires duty cycling, event-driven sensing, and deep sleep modes.
+
+\textbf{Detection Latency} \\
+Target: $<5$ seconds alert delay. Requires rapid transmission and limited sleep duration.
+
+\textbf{Tamper Resistance} \\
+Device must remain hidden and operational after lock removal.
+
+\textbf{Communication Reliability} \\
+Target packet delivery success rate $>95\%$.
+
+\textbf{Cost} \\
+Target cost $<\$50$ per node.
+
+\subsection{Constraint Conflicts}
+Power consumption conflicts with detection latency. This is resolved using event-triggered sensing where high-rate sampling occurs only when motion exceeds a threshold.
+
+\section{Traffic and Capacity Estimation}
+
+\subsection{Traffic Calculations}
+
+Per-node payload: 20 bytes \\
+Reporting interval: 10 s
+
+\begin{equation}
+\text{Per-node data rate} = \frac{20}{10} = 2 \text{ bytes/s} = 16 \text{ bps}
+\end{equation}
+
+For 10 nodes:
+
+\begin{equation}
+\text{Aggregate rate} = 160 \text{ bps}
+\end{equation}
+
+Including protocol overhead factor of 1.25:
+
+\begin{equation}
+\text{Effective rate} = 200 \text{ bps}
+\end{equation}
+
+\subsection{Traffic Summary}
+
+\begin{table}[h]
+\centering
+\begin{tabular}{|l|l|}
+\hline
+Parameter & Value \\ \hline
+Payload Size & 20 bytes \\ \hline
+Sampling Interval & 0.02 s \\ \hline
+Reporting Interval & 10 s \\ \hline
+Per-Node Data Rate & 16 bps \\ \hline
+Number of Nodes & 10 \\ \hline
+Aggregate Data Rate & 160 bps \\ \hline
+Protocol Overhead & 1.25 \\ \hline
+Peak Traffic Factor & 2.0 \\ \hline
+Peak Data Rate & 400 bps \\ \hline
+Daily Data Volume & $\sim$4 MB \\ \hline
+\end{tabular}
+\end{table}
+
+WiFi supports Mbps throughput, providing significant capacity headroom.
+
+\section{Operational Model and Conceptual BOM}
+
+\subsection{Operational Workflow}
+Sensors continuously monitor motion. When a threshold is exceeded, the microcontroller processes the signal and transmits an alert via WiFi to a cloud server. Data is stored and displayed on a monitoring dashboard.
+
+\subsection{Power Strategy}
+Each node uses a rechargeable Li-ion battery (2000 mAh) with deep sleep operation. Expected battery life is several weeks per charge.
+
+\subsection{Maintenance Model}
+Battery recharge every 1--2 months and periodic firmware updates.
+
+\subsection{Conceptual Bill of Materials}
+
+\begin{itemize}
+\item Sensor Nodes: 10 units at \$30--\$50 each
+\item Gateways: Existing WiFi infrastructure
+\item Backend/Cloud: \$0--\$10 per month
+\item Enclosures/Mounting: \$10 per unit
+\item Total Estimated Cost: \$400--\$700
+\end{itemize}
+
+\section{Risks, Assumptions, and Unknowns}
+
+\subsection{Technical Risks}
+\begin{itemize}
+\item WiFi connectivity unreliable outdoors (Medium likelihood). Mitigation: retransmission buffer.
+\item False positives from environmental vibration (Medium likelihood). Mitigation: filtering algorithms.
+\item Battery life shorter than expected (Medium likelihood). Mitigation: power profiling.
+\end{itemize}
+
+\subsection{Key Assumptions}
+\begin{itemize}
+\item WiFi coverage exists near deployment areas.
+\item Motion thresholds distinguish theft vs normal disturbances.
+\item Device remains hidden and tamper-resistant.
+\end{itemize}
+
+\subsection{Unknowns}
+\begin{itemize}
+\item Optimal vibration detection threshold.
+\item RF attenuation from bike frame.
+\end{itemize}
+
+\section{MVP Scope and Course Feasibility}
+
+\subsection{Minimum Viable Product}
+
+\textbf{In Scope}
+\begin{itemize}
+\item Motion detection using IMU
+\item Wireless data transmission from 1--3 nodes
+\item Dashboard visualization
+\end{itemize}
+
+\textbf{Out of Scope}
+\begin{itemize}
+\item GPS tracking
+\item Production enclosure
+\item Cellular communication
+\end{itemize}
+
+\subsection{Success Criteria}
+Successful transmission of motion events from at least three nodes to a server with less than 5 second latency.
+
+\subsection{Resource Requirements}
+ESP32 boards, IMU sensors, batteries, WiFi network, and cloud server.
+
+\subsection{Timeline Assessment}
+Estimated development time: 10 weeks remaining. Confidence level: High.
